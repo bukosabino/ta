@@ -270,9 +270,9 @@ class TRIXIndicator(IndicatorMixin):
         ema1 = _ema(self._close, self._window, self._fillna)
         ema2 = _ema(ema1, self._window, self._fillna)
         ema3 = _ema(ema2, self._window, self._fillna)
-        self._trix = (ema3 - ema3.shift(1, fill_value=ema3.mean())) / ema3.shift(
-            1, fill_value=ema3.mean()
-        )
+        # The first bar has no previous EMA; do not use a full-series mean.
+        previous_ema = ema3.shift(1)
+        self._trix = (ema3 - previous_ema) / previous_ema
         self._trix *= 100
 
     def trix(self) -> pd.Series:
