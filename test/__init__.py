@@ -17,6 +17,7 @@ from test.unit.trend import (
     TestMACDIndicator,
     TestPSARIndicator,
     TestSTCIndicator,
+    TestTRIXIndicator,
     TestVortexIndicator,
     TestWMAIndicator,
 )
@@ -56,6 +57,7 @@ __all__ = [
     "TestMACDIndicator",
     "TestPSARIndicator",
     "TestSTCIndicator",
+    "TestTRIXIndicator",
     "TestVortexIndicator",
     "TestWMAIndicator",
     "TestAverageTrueRange",

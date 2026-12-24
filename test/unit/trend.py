@@ -8,6 +8,7 @@ from ta.trend import (
     CCIIndicator,
     PSARIndicator,
     STCIndicator,
+    TRIXIndicator,
     VortexIndicator,
     WMAIndicator,
     adx,
@@ -399,6 +400,24 @@ class TestWMAIndicator(unittest.TestCase):
         pd.testing.assert_series_equal(
             self._df[target].tail(), result.tail(), check_names=False
         )
+
+
+class TestTRIXIndicator(unittest.TestCase):
+    def test_appending_prices_does_not_change_earlier_values(self):
+        close = pd.Series([10.0, 11.0, 9.0, 12.0] * 5)
+        extended_close = pd.concat(
+            [close, pd.Series([100.0, 150.0, 200.0])], ignore_index=True
+        )
+
+        for fillna in (False, True):
+            with self.subTest(fillna=fillna):
+                original = TRIXIndicator(close, window=3, fillna=fillna).trix()
+                extended = TRIXIndicator(extended_close, window=3, fillna=fillna).trix()
+                pd.testing.assert_series_equal(original, extended.iloc[: len(close)])
+                if fillna:
+                    self.assertEqual(original.iloc[0], 0.0)
+                else:
+                    self.assertTrue(pd.isna(original.iloc[0]))
 
 
 if __name__ == "__main__":
