@@ -488,55 +488,17 @@ class KSTIndicator(IndicatorMixin):
         self._fillna = fillna
         self._run()
 
+    def _roc_ma(self, periods: int, window: int) -> pd.Series:
+        previous = self._close.shift(periods)
+        roc = (self._close - previous) / previous
+        min_periods = 0 if self._fillna else window
+        return roc.rolling(window, min_periods=min_periods).mean()
+
     def _run(self):
-        min_periods_n1 = 0 if self._fillna else self._window1
-        min_periods_n2 = 0 if self._fillna else self._window2
-        min_periods_n3 = 0 if self._fillna else self._window3
-        min_periods_n4 = 0 if self._fillna else self._window4
-        rocma1 = (
-            (
-                (
-                    self._close
-                    - self._close.shift(self._r1, fill_value=self._close.mean())
-                )
-                / self._close.shift(self._r1, fill_value=self._close.mean())
-            )
-            .rolling(self._window1, min_periods=min_periods_n1)
-            .mean()
-        )
-        rocma2 = (
-            (
-                (
-                    self._close
-                    - self._close.shift(self._r2, fill_value=self._close.mean())
-                )
-                / self._close.shift(self._r2, fill_value=self._close.mean())
-            )
-            .rolling(self._window2, min_periods=min_periods_n2)
-            .mean()
-        )
-        rocma3 = (
-            (
-                (
-                    self._close
-                    - self._close.shift(self._r3, fill_value=self._close.mean())
-                )
-                / self._close.shift(self._r3, fill_value=self._close.mean())
-            )
-            .rolling(self._window3, min_periods=min_periods_n3)
-            .mean()
-        )
-        rocma4 = (
-            (
-                (
-                    self._close
-                    - self._close.shift(self._r4, fill_value=self._close.mean())
-                )
-                / self._close.shift(self._r4, fill_value=self._close.mean())
-            )
-            .rolling(self._window4, min_periods=min_periods_n4)
-            .mean()
-        )
+        rocma1 = self._roc_ma(self._r1, self._window1)
+        rocma2 = self._roc_ma(self._r2, self._window2)
+        rocma3 = self._roc_ma(self._r3, self._window3)
+        rocma4 = self._roc_ma(self._r4, self._window4)
         self._kst = 100 * (rocma1 + 2 * rocma2 + 3 * rocma3 + 4 * rocma4)
         self._kst_sig = self._kst.rolling(self._nsig, min_periods=0).mean()
 

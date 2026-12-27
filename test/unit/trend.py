@@ -6,6 +6,7 @@ from ta.trend import (
     MACD,
     ADXIndicator,
     CCIIndicator,
+    KSTIndicator,
     PSARIndicator,
     STCIndicator,
     VortexIndicator,
@@ -399,6 +400,36 @@ class TestWMAIndicator(unittest.TestCase):
         pd.testing.assert_series_equal(
             self._df[target].tail(), result.tail(), check_names=False
         )
+
+
+class TestKSTIndicator(unittest.TestCase):
+    def test_future_prices_do_not_change_history(self):
+        close = pd.Series(range(100, 161), dtype=float)
+        extended = pd.concat([close, pd.Series([10000.0])], ignore_index=True)
+        for fillna in (False, True):
+            history = KSTIndicator(close, fillna=fillna)
+            full = KSTIndicator(extended, fillna=fillna)
+            for name in ("kst", "kst_sig", "kst_diff"):
+                with self.subTest(fillna=fillna, output=name):
+                    pd.testing.assert_series_equal(
+                        getattr(history, name)(), getattr(full, name)().iloc[:-1]
+                    )
+
+    def test_warmup_and_weighted_rates(self):
+        close = pd.Series([1.0, 2.0, 4.0, 8.0, 16.0, 32.0])
+        kst = KSTIndicator(
+            close,
+            roc1=1,
+            roc2=2,
+            roc3=3,
+            roc4=4,
+            window1=2,
+            window2=2,
+            window3=2,
+            window4=2,
+        ).kst()
+        self.assertTrue(kst.iloc[:5].isna().all())
+        self.assertEqual(kst.iloc[5], 100 * (1 + 2 * 3 + 3 * 7 + 4 * 15))
 
 
 if __name__ == "__main__":
