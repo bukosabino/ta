@@ -23,11 +23,13 @@ class RSIIndicator(IndicatorMixin):
 
     Args:
         close(pandas.Series): dataset 'Close' column.
-        window(int): n period.
+        window(int): Number of periods (at least 1).
         fillna(bool): if True, fill nan values.
     """
 
     def __init__(self, close: pd.Series, window: int = 14, fillna: bool = False):
+        if window < 1:
+            raise ValueError("window must be at least 1")
         self._close = close
         self._window = window
         self._fillna = fillna
