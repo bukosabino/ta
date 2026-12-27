@@ -95,6 +95,15 @@ class TestRSIIndicator(unittest.TestCase):
             self._df[target].tail(), result.tail(), check_names=False
         )
 
+    def test_rejects_nonpositive_window(self):
+        close = pd.Series([100.0, 101.0, 102.0])
+        for window in (0, -1):
+            for fillna in (False, True):
+                for indicator in (RSIIndicator, rsi):
+                    with self.subTest(window=window, fillna=fillna, api=indicator):
+                        with self.assertRaisesRegex(ValueError, "window must be at least 1"):
+                            indicator(close, window=window, fillna=fillna)
+
 
 class TestStochRSIIndicator(unittest.TestCase):
     """
