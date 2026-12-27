@@ -348,7 +348,9 @@ class IchimokuIndicator(IndicatorMixin):
         window1(int): n1 low period.
         window2(int): n2 medium period.
         window3(int): n3 high period.
-        visual(bool): if True, shift n2 values.
+        visual(bool): if True, shift leading spans forward by n2 periods.
+            Leading gaps remain missing unless fillna is enabled, which fills
+            them with zero without using future prices.
         fillna(bool): if True, fill nan values.
     """
 
@@ -410,12 +412,9 @@ class IchimokuIndicator(IndicatorMixin):
             pandas.Series: New feature generated.
         """
         spana = 0.5 * (self._conv + self._base)
-        spana = (
-            spana.shift(self._window2, fill_value=spana.mean())
-            if self._visual
-            else spana
-        )
-        spana = self._check_fillna(spana, value=-1)
+        if self._visual:
+            spana = spana.shift(self._window2)
+        spana = self._check_fillna(spana, value=0 if self._visual else -1)
         return pd.Series(spana, name=f"ichimoku_a_{self._window1}_{self._window2}")
 
     def ichimoku_b(self) -> pd.Series:
@@ -428,12 +427,9 @@ class IchimokuIndicator(IndicatorMixin):
             self._high.rolling(self._window3, min_periods=0).max()
             + self._low.rolling(self._window3, min_periods=0).min()
         )
-        spanb = (
-            spanb.shift(self._window2, fill_value=spanb.mean())
-            if self._visual
-            else spanb
-        )
-        spanb = self._check_fillna(spanb, value=-1)
+        if self._visual:
+            spanb = spanb.shift(self._window2)
+        spanb = self._check_fillna(spanb, value=0 if self._visual else -1)
         return pd.Series(spanb, name=f"ichimoku_b_{self._window1}_{self._window2}")
 
 
