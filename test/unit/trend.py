@@ -51,6 +51,34 @@ class TestADXIndicator(unittest.TestCase):
     def tearDownClass(cls):
         del cls._df
 
+    def test_wilder_seed_and_first_updates(self):
+        index = pd.date_range("2024-01-01", periods=5)
+        close = pd.Series([1.0, 2.0, 3.0, 2.0, 4.0], index=index)
+        indicator = ADXIndicator(close + 1, close - 1, close, window=2)
+        # The first two directional indices are 100 and 0. The next
+        # smoothed movements are 1.25 and 0.25 with a true range of 2.5.
+        for result, expected in (
+            (indicator.adx(), [0.0, 0, 0, 50, 175 / 3]),
+            (indicator.adx_pos(), [0.0, 0, 0, 25, 50]),
+            (indicator.adx_neg(), [0.0, 0, 0, 25, 10]),
+        ):
+            pd.testing.assert_series_equal(
+                result, pd.Series(expected, index=index), check_names=False
+            )
+
+    def test_short_history_has_no_directional_signal(self):
+        close = pd.Series([1.0, 2.0, 3.0])
+        indicator = ADXIndicator(close, close, close, window=3)
+        for result in (indicator.adx(), indicator.adx_pos(), indicator.adx_neg()):
+            pd.testing.assert_series_equal(result, close * 0, check_names=False)
+
+    def test_flat_and_missing_updates(self):
+        close = pd.Series([3.0] * 6 + [float("nan"), 4.0, 5.0])
+        indicator = ADXIndicator(close, close, close, window=2)
+        for result in (indicator.adx(), indicator.adx_pos(), indicator.adx_neg()):
+            self.assertTrue((result.iloc[:6] == 0).all())
+            self.assertTrue(result.iloc[6:].isna().all())
+
     def test_adx(self):
         target = "ADX"
         result = adx(**self._params)

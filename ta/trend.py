@@ -726,47 +726,38 @@ class ADXIndicator(IndicatorMixin):
 
         diff_directional_movement = pdm - pdn
 
-        self._trs_initial = np.zeros(self._window - 1)
-        self._trs = np.zeros(len(self._close) - (self._window - 1))
-        self._trs[0] = diff_directional_movement.dropna().iloc[0 : self._window].sum()
-        diff_directional_movement = diff_directional_movement.reset_index(drop=True)
-
-        for i in range(1, len(self._trs) - 1):
-            self._trs[i] = (
-                self._trs[i - 1]
-                - (self._trs[i - 1] / float(self._window))
-                + diff_directional_movement[self._window + i]
-            )
-
         diff_up = self._high - self._high.shift(1)
         diff_down = self._low.shift(1) - self._low
 
         pos = abs(((diff_up > diff_down) & (diff_up > 0)) * diff_up)
         neg = abs(((diff_down > diff_up) & (diff_down > 0)) * diff_down)
 
-        self._dip = np.zeros(len(self._close) - (self._window - 1))
-        self._dip[0] = pos.dropna().iloc[0 : self._window].sum()
+        # Wilder's smoothed sums differ from the averages by the same
+        # factor (window), which cancels in both directional ratios.
+        def smooth(values):
+            seed = values.dropna().iloc[: self._window].sum() / self._window
+            return self._wilder_average(values.iloc[self._window :], seed)
 
-        pos = pos.reset_index(drop=True)
+        tr = smooth(diff_directional_movement)
+        self._dip = self._ratio(smooth(pos), tr)
+        self._din = self._ratio(smooth(neg), tr)
 
-        for i in range(1, len(self._dip) - 1):
-            self._dip[i] = (
-                self._dip[i - 1]
-                - (self._dip[i - 1] / float(self._window))
-                + pos[self._window + i]
-            )
+    def _wilder_average(self, values, seed):
+        # Seed explicitly: adjusted EWM or starting at the first observation
+        # changes the early values. A missing update propagates through the
+        # recurrence, whereas pandas EWM would otherwise resume afterwards.
+        values = values.astype(float, copy=True)
+        if values.empty:
+            return values.to_numpy()
+        values.iloc[0] = seed
+        result = values.ewm(alpha=1 / self._window, adjust=False).mean()
+        return result.mask(values.isna().cummax()).to_numpy()
 
-        self._din = np.zeros(len(self._close) - (self._window - 1))
-        self._din[0] = neg.dropna().iloc[0 : self._window].sum()
-
-        neg = neg.reset_index(drop=True)
-
-        for i in range(1, len(self._din) - 1):
-            self._din[i] = (
-                self._din[i - 1]
-                - (self._din[i - 1] / float(self._window))
-                + neg[self._window + i]
-            )
+    @staticmethod
+    def _ratio(numerator, denominator):
+        return 100 * np.divide(
+            numerator, denominator, out=np.zeros_like(denominator), where=denominator != 0
+        )
 
     def adx(self) -> pd.Series:
         """Average Directional Index (ADX)
@@ -774,45 +765,13 @@ class ADXIndicator(IndicatorMixin):
         Returns:
             pandas.Series: New feature generated.tr
         """
-        dip = np.zeros(len(self._trs))
-
-        for idx, value in enumerate(self._trs):
-            if value != 0:
-                dip[idx] = 100 * (self._dip[idx] / value)
-
-            else:
-                dip[idx] = 0
-
-        din = np.zeros(len(self._trs))
-
-        for idx, value in enumerate(self._trs):
-            if value != 0:
-                din[idx] = 100 * (self._din[idx] / value)
-
-            else:
-                din[idx] = 0
-
-        directional_index = np.zeros(len(self._trs))
-
-        for idx in range(len(self._trs)):
-            if dip[idx] + din[idx] != 0:
-                directional_index[idx] = 100 * np.abs(
-                    (dip[idx] - din[idx]) / (dip[idx] + din[idx])
-                )
-
-            else:
-                directional_index[idx] = 0
-
-        adx_series = np.zeros(len(self._trs))
-        adx_series[self._window] = directional_index[0 : self._window].mean()
-
-        for i in range(self._window + 1, len(adx_series)):
-            adx_series[i] = (
-                (adx_series[i - 1] * (self._window - 1)) + directional_index[i - 1]
-            ) / float(self._window)
-
-        adx_series = np.concatenate((self._trs_initial, adx_series), axis=0)
-        adx_series = pd.Series(data=adx_series, index=self._close.index)
+        dx = self._ratio(np.abs(self._dip - self._din), self._dip + self._din)
+        start = 2 * self._window - 1
+        adx_series = pd.Series(0.0, index=self._close.index)
+        if len(dx) >= self._window:
+            adx_series.iloc[start:] = self._wilder_average(
+                pd.Series(dx[self._window - 1 :]), dx[: self._window].mean()
+            )
         adx_series = self._check_fillna(adx_series, value=20)
 
         return pd.Series(adx_series, name="adx")
@@ -824,13 +783,7 @@ class ADXIndicator(IndicatorMixin):
             pandas.Series: New feature generated.
         """
         dip = np.zeros(len(self._close))
-
-        for i in range(1, len(self._trs) - 1):
-            if self._trs[i] != 0:
-                dip[i + self._window] = 100 * (self._dip[i] / self._trs[i])
-
-            else:
-                dip[i + self._window] = 0
+        dip[self._window + 1 :] = self._dip[1:]
 
         adx_pos_series = self._check_fillna(
             pd.Series(dip, index=self._close.index), value=20
@@ -845,13 +798,7 @@ class ADXIndicator(IndicatorMixin):
             pandas.Series: New feature generated.
         """
         din = np.zeros(len(self._close))
-
-        for i in range(1, len(self._trs) - 1):
-            if self._trs[i] != 0:
-                din[i + self._window] = 100 * (self._din[i] / self._trs[i])
-
-            else:
-                din[i + self._window] = 0
+        din[self._window + 1 :] = self._din[1:]
 
         adx_neg_series = self._check_fillna(
             pd.Series(din, index=self._close.index), value=20
