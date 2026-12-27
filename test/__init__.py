@@ -14,6 +14,7 @@ from test.unit.momentum import (
 from test.unit.trend import (
     TestADXIndicator,
     TestCCIIndicator,
+    TestKSTIndicator,
     TestMACDIndicator,
     TestPSARIndicator,
     TestSTCIndicator,
@@ -53,6 +54,7 @@ __all__ = [
     "TestWilliamsRIndicator",
     "TestADXIndicator",
     "TestCCIIndicator",
+    "TestKSTIndicator",
     "TestMACDIndicator",
     "TestPSARIndicator",
     "TestSTCIndicator",
