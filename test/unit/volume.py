@@ -7,6 +7,7 @@ from ta.volume import (
     EaseOfMovementIndicator,
     ForceIndexIndicator,
     MFIIndicator,
+    NegativeVolumeIndexIndicator,
     OnBalanceVolumeIndicator,
     VolumePriceTrendIndicator,
     VolumeWeightedAveragePrice,
@@ -19,6 +20,25 @@ from ta.volume import (
     volume_price_trend,
     volume_weighted_average_price,
 )
+
+
+class TestNegativeVolumeIndexIndicator(unittest.TestCase):
+    def test_compounds_only_on_volume_declines(self):
+        index = pd.date_range("2024-01-01", periods=5)
+        close = pd.Series([10, 12, 8, 4, 5], index=index)
+        volume = pd.Series([5, 4, 4, 6, 3], index=index)
+        result = NegativeVolumeIndexIndicator(close, volume).negative_volume_index()
+        expected = pd.Series(
+            [1000.0, 1200, 1200, 1200, 1500], index=index, name="nvi"
+        )
+        pd.testing.assert_series_equal(result, expected)
+
+    def test_missing_multiplier_propagates(self):
+        close = pd.Series([float("nan"), 12.0, 15.0])
+        volume = pd.Series([3, 2, 1])
+        result = NegativeVolumeIndexIndicator(close, volume).negative_volume_index()
+        self.assertEqual(result.iloc[0], 1000)
+        self.assertTrue(result.iloc[1:].isna().all())
 
 
 class TestOnBalanceVolumeIndicator(unittest.TestCase):

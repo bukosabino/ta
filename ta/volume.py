@@ -326,15 +326,11 @@ class NegativeVolumeIndexIndicator(IndicatorMixin):
     def _run(self):
         price_change = self._close.pct_change()
         vol_decrease = self._volume.shift(1) > self._volume
-        self._nvi = pd.Series(
-            data=np.nan, index=self._close.index, dtype="float64", name="nvi"
-        )
-        self._nvi.iloc[0] = 1000
-        for i in range(1, len(self._nvi)):
-            if vol_decrease.iloc[i]:
-                self._nvi.iloc[i] = self._nvi.iloc[i - 1] * (1.0 + price_change.iloc[i])
-            else:
-                self._nvi.iloc[i] = self._nvi.iloc[i - 1]
+        # Compound only on lower-volume bars, carrying the index otherwise.
+        factors = np.where(vol_decrease, 1.0 + price_change, 1.0).astype(float)
+        if factors.size:
+            factors[0] = 1000.0
+        self._nvi = pd.Series(factors.cumprod(), index=self._close.index, name="nvi")
 
     def negative_volume_index(self) -> pd.Series:
         """Negative Volume Index (NVI)
