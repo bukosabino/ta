@@ -135,8 +135,8 @@ from ta import add_all_ta_features
 from ta.utils import dropna
 
 
-# Load datas
-df = pd.read_csv('ta/tests/data/datas.csv', sep=',')
+# Load sample data from the repository root
+df = pd.read_csv('test/data/datas.csv', sep=',')
 
 # Clean NaN values
 df = dropna(df)
@@ -155,8 +155,8 @@ from ta.utils import dropna
 from ta.volatility import BollingerBands
 
 
-# Load datas
-df = pd.read_csv('ta/tests/data/datas.csv', sep=',')
+# Load sample data from the repository root
+df = pd.read_csv('test/data/datas.csv', sep=',')
 
 # Clean NaN values
 df = dropna(df)
